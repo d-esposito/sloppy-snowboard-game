@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1020" />
+    <title>Alpine Dusk — a snowboarding game</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500;1,9..144,700&family=Space+Mono:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      :root {
+        --sky-top: #0b1020;
+        --sky-mid: #1b2450;
+        --sky-low: #5a3b6b;
+        --horizon: #ff7a4a;
+        --sun: #ffd07a;
+        --snow: #eef3ff;
+        --snow-shadow: #8aa0d6;
+        --pine: #0e1a18;
+        --pine-hi: #1b332c;
+        --accent: #ff6a2b;
+        --ink: #e8ecff;
+        --ink-dim: #9aa3c7;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: var(--sky-top);
+        color: var(--ink);
+        font-family: 'Space Mono', ui-monospace, monospace;
+        overflow: hidden;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      #app {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+      }
+
+      canvas#game {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        image-rendering: optimizeQuality;
+        cursor: none;
+      }
+
+      /* Subtle film grain overlay */
+      .grain {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0.07;
+        mix-blend-mode: overlay;
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+      }
+
+      /* Start + game-over overlays */
+      .overlay {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 4vmin;
+        pointer-events: none;
+        z-index: 5;
+      }
+
+      .overlay .panel {
+        pointer-events: auto;
+        max-width: 520px;
+        width: min(92vw, 520px);
+        text-align: left;
+        padding: 28px 30px;
+        background: linear-gradient(
+            180deg,
+            rgba(11, 16, 32, 0.78) 0%,
+            rgba(11, 16, 32, 0.62) 100%
+          );
+        border: 1px solid rgba(232, 236, 255, 0.12);
+        border-radius: 2px;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        box-shadow: 0 40px 80px -20px rgba(0, 0, 0, 0.6),
+          inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      }
+
+      .eyebrow {
+        display: inline-block;
+        font-family: 'Space Mono', monospace;
+        font-size: 11px;
+        letter-spacing: 0.4em;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin-bottom: 14px;
+      }
+
+      .eyebrow::before {
+        content: '';
+        display: inline-block;
+        width: 24px;
+        height: 1px;
+        background: var(--accent);
+        vertical-align: middle;
+        margin-right: 10px;
+        transform: translateY(-2px);
+      }
+
+      h1.title {
+        font-family: 'Fraunces', serif;
+        font-style: italic;
+        font-weight: 500;
+        font-size: clamp(44px, 7vmin, 72px);
+        line-height: 0.95;
+        letter-spacing: -0.02em;
+        margin: 0 0 12px;
+        color: var(--ink);
+      }
+
+      h1.title em {
+        font-style: normal;
+        font-weight: 700;
+        color: var(--accent);
+      }
+
+      .sub {
+        color: var(--ink-dim);
+        font-size: 13px;
+        line-height: 1.55;
+        margin: 0 0 22px;
+        max-width: 42ch;
+      }
+
+      .keys {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 8px 18px;
+        font-size: 12px;
+        color: var(--ink-dim);
+        margin-bottom: 22px;
+      }
+
+      .keys kbd {
+        font-family: 'Space Mono', monospace;
+        font-size: 11px;
+        color: var(--ink);
+        background: rgba(232, 236, 255, 0.06);
+        border: 1px solid rgba(232, 236, 255, 0.18);
+        border-bottom-width: 2px;
+        padding: 3px 8px;
+        border-radius: 3px;
+        white-space: nowrap;
+      }
+
+      .cta {
+        font-family: 'Space Mono', monospace;
+        font-size: 12px;
+        letter-spacing: 0.3em;
+        text-transform: uppercase;
+        color: var(--ink);
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .cta .dot {
+        width: 8px;
+        height: 8px;
+        background: var(--accent);
+        border-radius: 50%;
+        box-shadow: 0 0 0 0 rgba(255, 106, 43, 0.6);
+        animation: pulse 1.4s ease-out infinite;
+      }
+
+      @keyframes pulse {
+        0% {
+          box-shadow: 0 0 0 0 rgba(255, 106, 43, 0.55);
+        }
+        100% {
+          box-shadow: 0 0 0 12px rgba(255, 106, 43, 0);
+        }
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      .stats-row {
+        display: flex;
+        gap: 18px;
+        margin: 14px 0 22px;
+        font-family: 'Space Mono', monospace;
+      }
+
+      .stat {
+        flex: 1;
+        border-left: 1px solid rgba(232, 236, 255, 0.15);
+        padding-left: 12px;
+      }
+
+      .stat .label {
+        font-size: 10px;
+        letter-spacing: 0.3em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+        margin-bottom: 4px;
+      }
+
+      .stat .value {
+        font-size: 22px;
+        color: var(--ink);
+        font-weight: 700;
+      }
+
+      .stat .value .unit {
+        font-size: 12px;
+        color: var(--ink-dim);
+        margin-left: 3px;
+        font-weight: 400;
+      }
+
+      /* HUD */
+      .hud {
+        position: absolute;
+        inset: 0;
+        padding: 24px 30px;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        grid-template-rows: auto 1fr;
+        pointer-events: none;
+        z-index: 2;
+        color: var(--ink);
+      }
+
+      .hud-col {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .hud-right {
+        align-items: flex-end;
+      }
+
+      .hud-center {
+        grid-column: 2;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        padding-top: 18vh;
+      }
+
+      .hud-label {
+        font-family: 'Space Mono', monospace;
+        font-size: 10px;
+        letter-spacing: 0.4em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+
+      .hud-value {
+        font-family: 'Space Mono', monospace;
+        font-size: 36px;
+        font-weight: 700;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+        text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+      }
+
+      .hud-value-sm {
+        font-family: 'Space Mono', monospace;
+        font-size: 24px;
+        font-weight: 700;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+        text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+      }
+
+      .hud-divider {
+        width: 54px;
+        height: 1px;
+        background: var(--accent);
+        margin: 10px 0 8px;
+      }
+
+      .hud-combo {
+        font-family: 'Fraunces', serif;
+        font-style: italic;
+        font-size: 20px;
+        color: var(--sun);
+        margin-top: 4px;
+        opacity: 0;
+        transition: opacity 180ms ease;
+      }
+
+      .hud-combo.active {
+        opacity: 1;
+      }
+
+      .hud-trick {
+        font-family: 'Fraunces', serif;
+        font-style: italic;
+        font-weight: 500;
+        font-size: 28px;
+        color: var(--ink);
+        text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+        opacity: 0;
+        transition: opacity 120ms ease;
+        text-align: center;
+      }
+
+      .hud-trick.active {
+        opacity: 1;
+      }
+
+      .hud-trick .grab {
+        display: block;
+        font-family: 'Space Mono', monospace;
+        font-style: normal;
+        font-size: 11px;
+        letter-spacing: 0.4em;
+        color: var(--accent);
+        margin-top: 6px;
+      }
+
+      /* corner branding */
+      .corner {
+        position: absolute;
+        bottom: 16px;
+        left: 20px;
+        font-family: 'Space Mono', monospace;
+        font-size: 10px;
+        letter-spacing: 0.3em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+        pointer-events: none;
+        z-index: 4;
+      }
+
+      .corner .bar {
+        display: inline-block;
+        width: 18px;
+        height: 1px;
+        background: var(--accent);
+        vertical-align: middle;
+        margin-right: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game"></canvas>
+      <div class="grain"></div>
+
+      <div id="hud" class="hud">
+        <div class="hud-col hud-left">
+          <div class="hud-label">Speed</div>
+          <div class="hud-value" id="hud-speed">000</div>
+          <div class="hud-divider"></div>
+          <div class="hud-label">Distance</div>
+          <div class="hud-value-sm" id="hud-distance">0 m</div>
+        </div>
+        <div class="hud-center">
+          <div class="hud-trick" id="hud-trick"></div>
+        </div>
+        <div class="hud-col hud-right">
+          <div class="hud-label">Score</div>
+          <div class="hud-value" id="hud-score">0</div>
+          <div class="hud-combo" id="hud-combo"></div>
+        </div>
+      </div>
+
+      <div id="start-overlay" class="overlay">
+        <div class="panel">
+          <span class="eyebrow">A run through the alpine</span>
+          <h1 class="title">Alpine <em>Dusk</em></h1>
+          <p class="sub">
+            Drop in. Carve a line down an endless, procedurally shaped mountain.
+            Boost off kickers, spin through the cold air, and try not to kiss
+            any pines.
+          </p>
+
+          <div class="keys">
+            <kbd>A</kbd><span>carve left</span>
+            <kbd>D</kbd><span>carve right</span>
+            <kbd>Space</kbd><span>ollie / pop</span>
+            <kbd>J / K</kbd><span>spin left / right (airborne)</span>
+            <kbd>L</kbd><span>grab (hold for style)</span>
+            <kbd>R</kbd><span>reset run</span>
+          </div>
+
+          <div class="cta">
+            <span class="dot"></span>
+            Press Space or click to drop in
+          </div>
+        </div>
+      </div>
+
+      <div id="over-overlay" class="overlay hidden">
+        <div class="panel">
+          <span class="eyebrow">Run ended</span>
+          <h1 class="title">Tree kissed you <em>back</em>.</h1>
+          <div class="stats-row">
+            <div class="stat">
+              <div class="label">Distance</div>
+              <div class="value"><span id="stat-distance">0</span><span class="unit">m</span></div>
+            </div>
+            <div class="stat">
+              <div class="label">Score</div>
+              <div class="value"><span id="stat-score">0</span></div>
+            </div>
+            <div class="stat">
+              <div class="label">Best</div>
+              <div class="value"><span id="stat-best">0</span></div>
+            </div>
+          </div>
+          <div class="cta">
+            <span class="dot"></span>
+            Press R or Space to drop again
+          </div>
+        </div>
+      </div>
+
+      <div class="corner"><span class="bar"></span>Alpine Dusk · v0.1</div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
